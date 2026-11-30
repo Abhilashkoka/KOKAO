@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BrandComplianceFacts } from './brandComplianceFacts';
+import type { BrandComplianceJurisdiction } from './brandComplianceJurisdiction';
 import type { BrandComplianceProfession } from './brandComplianceProfession';
 import type { BrandComplianceSource } from './brandComplianceSource';
 
@@ -20,4 +21,9 @@ export interface BrandCompliance {
      * @items.maxLength 120
      */
   extra_negative_terms: string[];
+  /**
+     * Where the brand practises; null or absent = follow the workspace country.
+     * @nullable
+     */
+  jurisdiction?: BrandComplianceJurisdiction;
 }

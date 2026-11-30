@@ -61,4 +61,5 @@ export interface FeatureFlags {
   editorialVideoGrade: boolean;
   screenDemoVideo: boolean;
   complianceAiReview?: boolean;
+  uaeMarket?: boolean;
 }

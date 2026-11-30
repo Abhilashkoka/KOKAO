@@ -10,6 +10,7 @@ import {
   type ComplianceText,
 } from "./check";
 import { thawCompliance } from "./profile";
+import { regulatorShortName } from "./jurisdiction";
 
 /** Exact reviewed text plus pinned rules and approved facts. */
 export function contentFingerprint(
@@ -145,7 +146,7 @@ export interface ComplianceGateFailure {
   error: string;
   report: ComplianceReport;
 }
-const regulator = (report: ComplianceReport) => (report.profession === "medical" ? "NMC" : "ICAI");
+const regulator = (report: ComplianceReport) => regulatorShortName(report);
 
 export function storyboardComplianceError(
   board: VideoStoryboard | null | undefined,

@@ -241,6 +241,7 @@ import { storyboardComplianceError, complianceReportFor } from "../compliance/ga
 import { withComplianceVisual, withComplianceVoice } from "../compliance/prompt";
 import { checkCompliance, derivedPromptTexts, describeFindings, type ComplianceText } from "../compliance/check";
 import { thawCompliance } from "../compliance/profile";
+import { regulatorShortName } from "../compliance/jurisdiction";
 import { ComplianceConfigError, ComplianceUnavailableError } from "../compliance/errors";
 import { runSemanticReview } from "../compliance/semantic";
 import { videoPriceCriteria } from "./pricing";
@@ -2676,7 +2677,7 @@ async function assertGeneratedPromptCompliance(
     }
     if (blocking.length > 0) {
       throw new VideoJobInputError(
-        `The AI-written video prompt broke ${options.compliance.profession === "medical" ? "NMC" : "ICAI"} advertising rules, so nothing was generated — ${describeFindings(blocking)}. Edit your brief and try again.`,
+        `The AI-written video prompt broke ${regulatorShortName(options.compliance)} advertising rules, so nothing was generated — ${describeFindings(blocking)}. Edit your brief and try again.`,
       );
     }
   } catch (error) {
@@ -2698,7 +2699,7 @@ function assertDirectPromptCompliance(
     const blocking = report?.findings.filter((f) => f.severity === "block") ?? [];
     if (blocking.length > 0) {
       throw new VideoJobInputError(
-        `This prompt breaks ${options.compliance.profession === "medical" ? "NMC" : "ICAI"} advertising rules — ${describeFindings(blocking)}.`,
+        `This prompt breaks ${regulatorShortName(options.compliance)} advertising rules — ${describeFindings(blocking)}.`,
       );
     }
   } catch (error) {

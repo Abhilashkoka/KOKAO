@@ -5,6 +5,7 @@
  * KOKAO API
  * OpenAPI spec version: 0.1.0
  */
+import type { TenantCountrySource } from './tenantCountrySource';
 
 export interface Tenant {
   id: number;
@@ -13,5 +14,15 @@ export interface Tenant {
   aiModel: string;
   /** @nullable */
   industry?: string | null;
+  /**
+     * Market as ISO alpha-2 (IN, AE). null = not known yet, treated as India.
+     * @nullable
+     */
+  country?: string | null;
+  /**
+     * How the country was set.
+     * @nullable
+     */
+  countrySource?: TenantCountrySource;
   createdAt: Date;
 }

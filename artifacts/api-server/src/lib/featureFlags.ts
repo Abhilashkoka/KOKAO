@@ -320,6 +320,12 @@ export const FEATURES = [
     description:
       "A second, AI-based compliance review for doctor (NMC) and chartered-accountant (ICAI) brands that catches reworded and Hindi/Telugu/Tamil claims the negative list misses. Runs before storyboard approval, Guided Story script approval, directed renders and publishing; if the review cannot run, those steps stop. When off, only the deterministic negative list applies.",
   },
+  {
+    id: "uaeMarket",
+    label: "UAE market",
+    description:
+      "UAE workspaces: the workspace Country setting and UAE (DHA) medical advertising rules for brands practising in the UAE. When off, every workspace and brand uses the India rules (NMC / ICAI) and the Country setting is hidden.",
+  },
 ] as const;
 
 export type FeatureId = (typeof FEATURES)[number]["id"];

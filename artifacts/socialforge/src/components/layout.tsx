@@ -25,6 +25,7 @@ import {
 , LifeBuoy } from "lucide-react";
 import { useState } from "react";
 import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
+import { useWorkspaceCountryDetection } from "@/lib/market";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { NotificationsBanner } from "@/components/notifications-banner";
@@ -96,6 +97,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     me && (me.isSuperadmin || !me.team || role === "owner" || role === "admin"),
   );
   const { flags: featureFlags } = useFeatureFlags();
+  useWorkspaceCountryDetection(me, featureFlags.uaeMarket !== false, () => void refetchMe());
   // Superadmin tools stay in view; everything else secondary goes under More.
   const navItems = [
     ...NAV_ITEMS.filter((item) => !item.feature || featureFlags[item.feature]),

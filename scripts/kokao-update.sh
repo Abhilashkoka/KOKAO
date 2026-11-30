@@ -34,7 +34,7 @@ pnpm install >/tmp/kokao-install.log 2>&1 || { tail -20 /tmp/kokao-install.log; 
 
 step "Applying additive database files"
 # Only CREATE ... IF NOT EXISTS files: safe to run again, never drop anything.
-for f in lib/db/sql/2026-10-16_quick_create_presets.sql lib/db/sql/2026-10-30_reel_cost_settings.sql; do
+for f in lib/db/sql/2026-10-16_quick_create_presets.sql lib/db/sql/2026-10-30_reel_cost_settings.sql lib/db/sql/2026-11-30_tenant_country.sql; do
   [ -f "$f" ] && psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1 \
     && echo "  $(basename "$f") ok" || echo "  $(basename "$f") skipped (check DATABASE_URL)"
 done

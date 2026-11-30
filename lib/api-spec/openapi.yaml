@@ -261,6 +261,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /me/country/detect:
+    post:
+      operationId: detectWorkspaceCountry
+      tags: [account]
+      summary: Fill in the workspace country from the browser time zone when none is stored yet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetectWorkspaceCountryInput"
+      responses:
+        "200":
+          description: Tenant (unchanged when a country is already stored)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /plans:
     get:
       operationId: listPlans
@@ -15254,6 +15278,13 @@ components:
           type: string
         industry:
           type: ["string", "null"]
+        country:
+          type: ["string", "null"]
+          description: Market as ISO alpha-2 (IN, AE). null = not known yet, treated as India.
+        countrySource:
+          type: ["string", "null"]
+          enum: [geo, timezone, user, admin, null]
+          description: How the country was set.
         createdAt:
           type: string
           format: date-time
@@ -15270,6 +15301,15 @@ components:
           minLength: 1
         industry:
           type: ["string", "null"]
+        country:
+          type: string
+          enum: [IN, AE]
+          description: The market this workspace operates in. Sets the default compliance rules.
+    DetectWorkspaceCountryInput:
+      type: object
+      required: [timeZone]
+      properties:
+        timeZone: { type: string, maxLength: 100 }
     Usage:
       type: object
       required: [captions, images, periodStart]
@@ -18881,6 +18921,10 @@ components:
           type: array
           maxItems: 200
           items: { type: string, maxLength: 120 }
+        jurisdiction:
+          type: ["string", "null"]
+          enum: [IN, AE-DU, AE-AZ, AE-NE, null]
+          description: Where the brand practises; null or absent = follow the workspace country.
     BrandComplianceFacts:
       type: object
       required: [practitioner_name, registration_number, registering_body, qualifications, services, practice_address, verified_claims]
@@ -18948,13 +18992,16 @@ components:
           description: Whether "review" findings were acknowledged for this exact content.
     ComplianceRulePack:
       type: object
-      required: [id, version, profession, label, regulator, summary, sources, rules, visualNegatives]
+      required: [id, version, profession, region, label, regulator, summary, sources, rules, visualNegatives]
       properties:
         id: { type: string }
         version: { type: string }
         profession:
           type: string
           enum: [medical, chartered_accountant]
+        region:
+          type: string
+          enum: [IN, AE]
         label: { type: string }
         regulator: { type: string }
         summary: { type: string }
@@ -19008,6 +19055,10 @@ components:
       properties:
         industry: { type: string, maxLength: 500 }
         description: { type: ["string", "null"], maxLength: 4000 }
+        jurisdiction:
+          type: ["string", "null"]
+          enum: [IN, AE-DU, AE-AZ, AE-NE, null]
+          description: Detect for this jurisdiction; absent = the workspace country.
     ComplianceDetectResult:
       type: object
       required: [profession]
@@ -27885,6 +27936,8 @@ components:
         screenDemoVideo:
           type: boolean
         complianceAiReview:
+          type: boolean
+        uaeMarket:
           type: boolean
     AiSpendSettingsView:
       type: object

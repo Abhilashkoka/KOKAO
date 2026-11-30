@@ -6,10 +6,14 @@ import {
 } from "@workspace/api-zod";
 import { loadActivePayload } from "../lib/brandKit/service";
 import {
-  RULE_PACKS,
+  ALL_RULE_PACKS,
   checkCompliance,
-  detectProfession,
+  detectProfessionIn,
+  isJurisdiction,
+  regionOf,
   resolveCompliance,
+  resolveJurisdiction,
+  tenantComplianceContext,
   runSemanticReview,
   ComplianceUnavailableError,
   type ComplianceRulePack,
@@ -29,6 +33,7 @@ export function publicRulePack(pack: ComplianceRulePack) {
     id: pack.id,
     version: pack.version,
     profession: pack.profession,
+    region: pack.region,
     label: pack.label,
     regulator: pack.regulator,
     summary: pack.summary,
@@ -45,18 +50,23 @@ export function publicRulePack(pack: ComplianceRulePack) {
   };
 }
 
-router.get("/brand-kits/compliance/rule-packs", (_req: Request, res: Response) => {
-  res.json(Object.values(RULE_PACKS).map(publicRulePack));
+router.get("/brand-kits/compliance/rule-packs", async (_req: Request, res: Response) => {
+  // UAE packs are only listed while the UAE switch is on.
+  const uae = await tenantComplianceContext(_req.tenantId).then((c) => c.uaeEnabled).catch(() => false);
+  res.json(ALL_RULE_PACKS.filter((pack) => uae || pack.region === "IN").map(publicRulePack));
 });
 
-router.post("/brand-kits/compliance/detect", (req: Request, res: Response) => {
+router.post("/brand-kits/compliance/detect", async (req: Request, res: Response) => {
   const parsed = DetectComplianceProfessionBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request." });
     return;
   }
+  const context = await tenantComplianceContext(req.tenantId);
+  const requested = isJurisdiction(parsed.data.jurisdiction) ? { jurisdiction: parsed.data.jurisdiction } : null;
+  const jurisdiction = resolveJurisdiction(requested, context.country, context.uaeEnabled);
   res.json({
-    profession: detectProfession(parsed.data.industry, parsed.data.description ?? null),
+    profession: detectProfessionIn(regionOf(jurisdiction), parsed.data.industry, parsed.data.description ?? null),
   });
 });
 
@@ -89,7 +99,8 @@ router.post("/brand-kits/compliance/check", async (req: Request, res: Response) 
   } as BrandKitPayload;
   const field = body.field ?? "caption";
   const items = [{ field, location: "Text", text: body.text }];
-  const effective = resolveCompliance(payload);
+  const context = await tenantComplianceContext(req.tenantId);
+  const effective = resolveCompliance(payload, null, { country: context.country, uaeEnabled: context.uaeEnabled });
   const report = checkCompliance(items, effective);
   if (!report || !body.deep || report.blocking > 0) {
     res.json(report);

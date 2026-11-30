@@ -7,7 +7,7 @@ import {
   jsonb,
 } from "drizzle-orm/pg-core";
 import type { ResolvedCreativeBrief } from "./creativeDirection";
-import type { BrandComplianceFacts, ComplianceProfession } from "./brandKitPayload";
+import type { BrandComplianceFacts, ComplianceJurisdiction, ComplianceProfession } from "./brandKitPayload";
 import type { VideoPriceCriteria } from "./aiCost";
 import type {
   GuidedStoryCastApprovalManifest,
@@ -289,6 +289,8 @@ export interface SmartEditState {
 export interface FrozenJobCompliance {
   version: 1;
   profession: ComplianceProfession;
+  /** Absent on jobs frozen before UAE support = India. */
+  jurisdiction?: ComplianceJurisdiction;
   packId: string;
   packVersion: string;
   brandKitId: number | null;

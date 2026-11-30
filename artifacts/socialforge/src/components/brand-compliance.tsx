@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   useCheckComplianceText,
   useDetectComplianceProfession,
+  useGetMe,
   useListComplianceRulePacks,
   type BrandCompliance,
   type BrandComplianceFacts,
@@ -22,6 +23,14 @@ import {
 } from "@/components/ui/select";
 import { RippleSpinner } from "@/components/ui/ripple-spinner";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { useFeatureFlags } from "@/lib/features";
+import {
+  JURISDICTION_OPTIONS,
+  jurisdictionForCountry,
+  regionOfJurisdiction,
+  regulatorShort,
+  type Jurisdiction,
+} from "@/lib/market";
 
 type Profession = "medical" | "chartered_accountant";
 type Choice = "auto" | Profession | "none";
@@ -29,6 +38,13 @@ type Choice = "auto" | Profession | "none";
 const LABELS: Record<Profession, string> = {
   medical: "Doctor (NMC)",
   chartered_accountant: "Chartered Accountant (ICAI)",
+};
+
+const UAE_MEDICAL_LABEL = "Doctor (UAE / DHA)";
+const UAE_MEDICAL_REG = {
+  number: "Health licence number (DHA / DoH / MOHAP)",
+  body: "Licensing authority",
+  bodyHint: "e.g. Dubai Health Authority",
 };
 
 const REG_LABELS: Record<Profession, { number: string; body: string; bodyHint: string }> = {
@@ -116,6 +132,16 @@ export function BrandComplianceSection({
   onChange: (next: BrandCompliance | null) => void;
 }) {
   const saved = draft.compliance ?? null;
+  const { data: me } = useGetMe();
+  const { flags } = useFeatureFlags();
+  const uaeEnabled = flags.uaeMarket !== false;
+  const workspaceJurisdiction = jurisdictionForCountry(me?.tenant.country);
+  const jurisdiction: Jurisdiction = uaeEnabled
+    ? ((saved?.jurisdiction as Jurisdiction | null | undefined) ?? workspaceJurisdiction)
+    : "IN";
+  const region = regionOfJurisdiction(jurisdiction);
+  const labelFor = (p: Profession) => (p === "medical" && region === "AE" ? UAE_MEDICAL_LABEL : LABELS[p]);
+  const regLabelsFor = (p: Profession) => (p === "medical" && region === "AE" ? UAE_MEDICAL_REG : REG_LABELS[p]);
   const packs = useListComplianceRulePacks();
   const detect = useDetectComplianceProfession();
   const check = useCheckComplianceText();
@@ -140,7 +166,7 @@ export function BrandComplianceSection({
         return;
       }
       detect.mutate(
-        { data: { industry, description } },
+        { data: { industry, description, jurisdiction } },
         {
           onSuccess: (r) => {
             if (cancelled) return;
@@ -157,7 +183,7 @@ export function BrandComplianceSection({
     }, 400);
     return () => { cancelled = true; window.clearTimeout(handle); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [industry, description]);
+  }, [industry, description, jurisdiction]);
 
   const choice: Choice = !saved
     ? "auto"
@@ -178,8 +204,8 @@ export function BrandComplianceSection({
         : choice;
   const confirmed = Boolean(saved?.confirmed_at) && saved?.profession === effective;
   const pack = useMemo(
-    () => packs.data?.find((p) => p.profession === effective) ?? null,
-    [packs.data, effective],
+    () => packs.data?.find((p) => p.profession === effective && (p.region ?? "IN") === region) ?? null,
+    [packs.data, effective, region],
   );
 
   const base = (): BrandCompliance =>
@@ -189,7 +215,13 @@ export function BrandComplianceSection({
       confirmed_at: null,
       facts: emptyComplianceFacts(),
       extra_negative_terms: [],
+      jurisdiction: null,
     };
+  const setJurisdiction = (next: Jurisdiction | "follow") => {
+    // Changing where the brand practises changes the regulator, so the
+    // profile has to be confirmed again under the new rules.
+    onChange({ ...base(), jurisdiction: next === "follow" ? null : next, confirmed_at: null });
+  };
   const setChoice = (next: Choice) => {
     const current = base();
     if (next === "auto") {
@@ -251,7 +283,7 @@ export function BrandComplianceSection({
             {effective ? (
               <>
                 <p className="font-medium">
-                  {LABELS[effective]} rules apply to supported content-generation workflows.
+                  {labelFor(effective)} rules apply to supported content-generation workflows.
                 </p>
                 <p className="text-muted-foreground">
                   {choice === "auto"
@@ -263,7 +295,7 @@ export function BrandComplianceSection({
             ) : (
               <p className="text-muted-foreground">
                 {choice === "none"
-                  ? "Marked as not a regulated profession. No NMC / ICAI rules are applied."
+                  ? "Marked as not a regulated profession. No professional advertising rules are applied."
                   : detecting
                     ? "Checking Business/Industry for professional rules…"
                     : detectError ?? "No regulated profession detected. Enter “Doctor” or “Chartered Accountant” in Industry, or pick one below."}
@@ -278,16 +310,34 @@ export function BrandComplianceSection({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="auto">
-                Auto-detect{detected ? ` (${LABELS[detected]})` : ""}
+                Auto-detect{detected ? ` (${labelFor(detected)})` : ""}
               </SelectItem>
-              <SelectItem value="medical">{LABELS.medical}</SelectItem>
-              <SelectItem value="chartered_accountant">{LABELS.chartered_accountant}</SelectItem>
+              <SelectItem value="medical">{labelFor("medical")}</SelectItem>
+              <SelectItem value="chartered_accountant">{labelFor("chartered_accountant")}</SelectItem>
               <SelectItem value="none">Not a regulated profession</SelectItem>
             </SelectContent>
           </Select>
+          {uaeEnabled && (
+            <Select
+              value={saved?.jurisdiction ?? "follow"}
+              onValueChange={(v) => setJurisdiction(v as Jurisdiction | "follow")}
+            >
+              <SelectTrigger className="w-[260px] bg-background" data-testid="select-compliance-jurisdiction">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="follow">
+                  Practising in: workspace country ({JURISDICTION_OPTIONS.find((o) => o.value === workspaceJurisdiction)?.label})
+                </SelectItem>
+                {JURISDICTION_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>Practising in: {o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           {effective && !confirmed && (
             <Button size="sm" onClick={confirm} data-testid="button-confirm-compliance">
-              Confirm {LABELS[effective]}
+              Confirm {labelFor(effective)}
             </Button>
           )}
         </div>
@@ -315,7 +365,7 @@ export function BrandComplianceSection({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">{REG_LABELS[effective].number}</label>
+                <label className="text-sm font-medium">{regLabelsFor(effective).number}</label>
                 <Input
                   value={facts.registration_number}
                   onChange={(e) => patchFacts({ registration_number: e.target.value })}
@@ -323,10 +373,10 @@ export function BrandComplianceSection({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">{REG_LABELS[effective].body}</label>
+                <label className="text-sm font-medium">{regLabelsFor(effective).body}</label>
                 <Input
                   value={facts.registering_body}
-                  placeholder={REG_LABELS[effective].bodyHint}
+                  placeholder={regLabelsFor(effective).bodyHint}
                   onChange={(e) => patchFacts({ registering_body: e.target.value })}
                 />
               </div>
@@ -513,7 +563,7 @@ export function PostComplianceCheck({ brandKitId, text }: { brandKitId: number |
   if (!report) return null;
   return <div className="space-y-1.5" data-testid="post-compliance-check">
     <p className="text-xs font-medium text-muted-foreground">
-      {report.profession === "medical" ? "NMC" : "ICAI"} check
+      {regulatorShort(report)} check
       {report.blocking > 0 ? " — this post can't be published until fixed" : ""}
     </p>
     <ComplianceFindingsList report={report} emptyLabel="No compliance issues found." />

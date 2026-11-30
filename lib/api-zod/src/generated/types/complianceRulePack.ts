@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ComplianceRulePackProfession } from './complianceRulePackProfession';
+import type { ComplianceRulePackRegion } from './complianceRulePackRegion';
 import type { ComplianceRulePackRulesItem } from './complianceRulePackRulesItem';
 import type { ComplianceRulePackSourcesItem } from './complianceRulePackSourcesItem';
 
@@ -13,6 +14,7 @@ export interface ComplianceRulePack {
   id: string;
   version: string;
   profession: ComplianceRulePackProfession;
+  region: ComplianceRulePackRegion;
   label: string;
   regulator: string;
   summary: string;

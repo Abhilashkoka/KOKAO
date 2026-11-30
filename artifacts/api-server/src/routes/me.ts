@@ -1,7 +1,8 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, tenantsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
-import { UpdateSettingsBody } from "@workspace/api-zod";
+import { and, eq, isNull } from "drizzle-orm";
+import { DetectWorkspaceCountryBody, UpdateSettingsBody } from "@workspace/api-zod";
+import { countryFromTimeZone } from "../lib/market";
 import { serializeTenant } from "../lib/serializers";
 import { getPlanLimits, listPlans } from "../lib/plans";
 import { getUsage } from "../lib/usage";
@@ -123,10 +124,25 @@ router.patch(
       }
     }
 
+    // Market: the owner's explicit choice always wins over detection. Hidden
+    // and rejected while the UAE switch is off.
+    const { country, ...rest } = parsed.data;
+    if (country !== undefined && !(await isFeatureEnabled("uaeMarket"))) {
+      res.status(403).json({
+        error: "This feature is currently disabled by the administrator",
+        code: "feature_disabled",
+      });
+      return;
+    }
+
     const updated = (
       await db
         .update(tenantsTable)
-        .set({ ...parsed.data, updatedAt: new Date() })
+        .set({
+          ...rest,
+          ...(country !== undefined ? { country, countrySource: "user" } : {}),
+          updatedAt: new Date(),
+        })
         .where(eq(tenantsTable.id, req.tenantId))
         .returning()
     )[0];
@@ -138,5 +154,31 @@ router.patch(
     res.json(serializeTenant(updated));
   },
 );
+
+// First-visit market detection from the browser time zone. Only fills an
+// empty country, never overrides geo-IP or the owner's choice, and only the
+// owner's own browser may set it (a member abroad must not move the
+// workspace).
+router.post("/me/country/detect", async (req: Request, res: Response) => {
+  const parsed = DetectWorkspaceCountryBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid input" });
+    return;
+  }
+  const country = countryFromTimeZone(parsed.data.timeZone);
+  const enabled = await isFeatureEnabled("uaeMarket").catch(() => false);
+  if (country && enabled && req.memberRole === "owner") {
+    await db
+      .update(tenantsTable)
+      .set({ country, countrySource: "timezone", updatedAt: new Date() })
+      .where(and(eq(tenantsTable.id, req.tenantId), isNull(tenantsTable.country)));
+  }
+  const tenant = await loadTenant(req.tenantId);
+  if (!tenant) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  res.json(serializeTenant(tenant));
+});
 
 export default router;

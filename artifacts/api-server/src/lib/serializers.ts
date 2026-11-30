@@ -15,6 +15,8 @@ export function serializeTenant(t: Tenant) {
     // the Settings page never round-trips an invalid value.
     aiModel: resolveAiModel(t.aiModel),
     industry: t.industry ?? null,
+    country: t.country ?? null,
+    countrySource: (t.countrySource as "geo" | "timezone" | "user" | "admin" | null) ?? null,
     createdAt: t.createdAt.toISOString(),
   };
 }

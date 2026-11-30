@@ -4,6 +4,7 @@ import { contentItemsTable, db, type ContentItem } from "@workspace/db";
 import type { ComplianceText } from "./check";
 import { ComplianceConfigError, ComplianceUnavailableError } from "./errors";
 import { checkTextsWithAiReview, resolveJobCompliance } from "./index";
+import { regulatorShortName } from "./jurisdiction";
 import { describeFindings, type ComplianceReport } from "./check";
 
 /** Every piece of a post that reaches a platform. */
@@ -53,7 +54,7 @@ export async function checkContentItemCompliance(
       return {
         ok: false,
         errorStatus: 422,
-        error: `This post breaks ${report.profession === "medical" ? "NMC" : "ICAI"} advertising rules and was not published — ${describeFindings(blocking)}. Edit it in the Content Library and try again.`,
+        error: `This post breaks ${regulatorShortName(report)} advertising rules and was not published — ${describeFindings(blocking)}. Edit it in the Content Library and try again.`,
         report,
       };
     }

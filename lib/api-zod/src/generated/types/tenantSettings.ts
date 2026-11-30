@@ -5,6 +5,7 @@
  * KOKAO API
  * OpenAPI spec version: 0.1.0
  */
+import type { TenantSettingsCountry } from './tenantSettingsCountry';
 
 export interface TenantSettings {
   /** @minLength 1 */
@@ -14,4 +15,6 @@ export interface TenantSettings {
   aiModel?: string;
   /** @nullable */
   industry?: string | null;
+  /** The market this workspace operates in. Sets the default compliance rules. */
+  country?: TenantSettingsCountry;
 }

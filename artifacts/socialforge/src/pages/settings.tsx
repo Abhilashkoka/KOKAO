@@ -9,6 +9,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { MARKET_OPTIONS, type MarketCountry } from "@/lib/market";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -58,17 +59,23 @@ export function SettingsPage() {
 
   const [name, setName] = useState("");
   const [aiModel, setAiModel] = useState("");
+  const [country, setCountry] = useState<MarketCountry | "">("");
+  const showCountry = featureFlags.uaeMarket !== false;
 
   useEffect(() => {
     if (me) {
       setName(me.tenant.name);
       setAiModel(me.tenant.aiModel);
+      setCountry((me.tenant.country as MarketCountry | null) ?? "");
     }
   }, [me]);
 
   const handleSave = () => {
+    // Only send the country when the owner actually picked or changed it, so
+    // saving the name never turns a detected market into a "manual" one.
+    const countryChanged = showCountry && country !== "" && country !== (me?.tenant.country ?? "");
     updateSettings.mutate({
-      data: { name, aiModel }
+      data: { name, aiModel, ...(countryChanged ? { country: country as MarketCountry } : {}) }
     }, {
       onSuccess: () => {
         toast({ title: "Settings updated" });
@@ -146,6 +153,27 @@ export function SettingsPage() {
                 <label className="text-sm font-medium">Workspace Name</label>
                 <Input value={name} onChange={e => setName(e.target.value)} />
               </div>
+              {showCountry && (
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Country</label>
+                  <Select value={country} onValueChange={(v) => setCountry(v as MarketCountry)}>
+                    <SelectTrigger data-testid="select-workspace-country">
+                      <SelectValue placeholder="India (default)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MARKET_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground" data-testid="text-country-hint">
+                    {me?.tenant.countrySource === "geo" || me?.tenant.countrySource === "timezone"
+                      ? "Detected automatically. "
+                      : ""}
+                    Sets the advertising rules your content follows by default: India (NMC / ICAI) or UAE (DHA). Each brand kit can override it.
+                  </p>
+                </div>
+              )}
               <div className="space-y-2">
                 <label className="text-sm font-medium">AI Model Preference</label>
                 <Select value={aiModel} onValueChange={setAiModel}>

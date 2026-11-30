@@ -457,7 +457,7 @@ export function GuidedRequirementsEditor({
         {regulated && (
           <ListField
             label="Never use these words"
-            hint={`Added to the ${category === "medical" ? "NMC" : "ICAI"} rules for this video. Scripts that use them can't be approved.`}
+            hint={`Added to the ${category === "medical" ? "medical" : "ICAI"} advertising rules for this video. Scripts that use them can't be approved.`}
             values={value.bannedWords}
             onChange={(bannedWords) => onChange({ ...value, bannedWords })}
             max={40}

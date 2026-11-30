@@ -48,10 +48,17 @@ export interface ComplianceSource {
   note?: string;
 }
 
+/**
+ * Regulatory region a pack belongs to. A brand's jurisdiction (see
+ * ./jurisdiction.ts) maps onto exactly one region.
+ */
+export type ComplianceRegion = "IN" | "AE";
+
 export interface ComplianceRulePack {
   id: string;
   version: string;
   profession: ComplianceProfession;
+  region: ComplianceRegion;
   label: string;
   regulator: string;
   summary: string;
@@ -123,6 +130,7 @@ const NMC_PACK_2026_10_1: ComplianceRulePack = {
   id: "nmc-medical-advertising",
   version: "2026.10.1",
   profession: "medical",
+  region: "IN",
   label: "Doctor (NMC)",
   regulator: "National Medical Commission",
   summary:
@@ -308,6 +316,7 @@ const ICAI_PACK_2026_10_1: ComplianceRulePack = {
   id: "icai-ca-advertising",
   version: "2026.10.1",
   profession: "chartered_accountant",
+  region: "IN",
   label: "Chartered Accountant (ICAI)",
   regulator: "Institute of Chartered Accountants of India",
   summary:
@@ -456,6 +465,220 @@ const ICAI_PACK_2026_10_1: ComplianceRulePack = {
   ],
 };
 
+// UAE (DHA) — Arabic phrase fragments. Arabic has no case, so these run as-is
+// on the normalised text. Eastern Arabic digits are listed explicitly because
+// normaliseForCheck only folds Devanagari digits.
+const AR_ABSOLUTE = [
+  /الأفضل|الافضل|الأحسن|الاحسن|رقم\s*(1|١|واحد)\s*(في|ب)/u,
+  /الوحيد(ة)?\s*(في|الذي|التي)/u,
+  /الأكثر\s*أمان|الاكثر\s*امان|الأكثر\s*أماناً|الاكثر\s*اماناً/u,
+  /سحري(ة)?|معجز(ة|ه)/u,
+  /مضمون(ة)?|نجاح\s*مضمون|ضمان\s*(النتائج|النجاح|الشفاء)|نتائج\s*مضمونة/u,
+  /(100|١٠٠)\s*(%|٪)/u,
+  /بدون\s*(أي\s*|اي\s*)?(آثار|اثار|أعراض|اعراض)\s*جانبية/u,
+  /نتائج\s*فورية|نتيجة\s*فورية|نتائج\s*فوريه/u,
+];
+const AR_FEAR = [/قبل\s*فوات\s*الأوان|قبل\s*فوات\s*الاوان|خطر\s*الموت|قد\s*تموت/u];
+const AR_TESTIMONIAL = [/آراء\s*(المرضى|العملاء)|اراء\s*(المرضى|العملاء)|تجارب\s*(المرضى|العملاء)|شهادات\s*(المرضى|العملاء)/u];
+const AR_BEFORE_AFTER = [/قبل\s*و\s*بعد|قبل\s*وبعد/u];
+
+/**
+ * UAE medical advertising — built on the Dubai Health Authority (DHA)
+ * Standards for Medical Advertisement Content on Social Media (circular
+ * CIR-2026-00000144, Aug 2026).
+ *
+ * Unlike the NMC pack, DHA does NOT ban testimonials, patient images or
+ * before/after photos outright: they are allowed with written consent and
+ * conditions, so those rules are "review", not "block". Absolute,
+ * exaggerated and fear-based claims are blocked.
+ *
+ * Abu Dhabi (DoH) and the Northern Emirates (MOHAP) have their own codes.
+ * Until dedicated packs exist, brands there get this pack as the baseline;
+ * the brand's jurisdiction is still recorded so they can move to their own
+ * pack without a migration.
+ */
+const UAE_MEDICAL_PACK_2026_11_1: ComplianceRulePack = {
+  id: "uae-dha-medical-advertising",
+  version: "2026.11.1",
+  profession: "medical",
+  region: "AE",
+  label: "Doctor (UAE / DHA)",
+  regulator: "Dubai Health Authority (DHA)",
+  summary:
+    "No absolute or exaggerated claims (the best, the only, safest, magic, miracle, guaranteed, 100%, no side effects, immediate results), no fear-based or pressuring messages, no superiority or attacks on other providers. Testimonials, patient images and before/after photos need written consent and must follow DHA conditions. Titles must match the DHA licence, and every post naming a facility needs its medical director's approval.",
+  sources: [
+    {
+      title: "DHA — Standards for Medical Advertisement Content on Social Media (circular CIR-2026-00000144, 17 Aug 2026)",
+      url: "https://www.dha.gov.ae/en/circulars/details/CIR-2026-00000144",
+      note: "Applies to DHA-licensed facilities and professionals, and to influencers promoting them.",
+    },
+    {
+      title: "Gulf News — Dubai issues social media rules for doctors, health facilities and influencers",
+      url: "https://gulfnews.com/uae/health/dubai-issues-social-media-rules-for-doctors-health-facilities-and-influencers-bans-misleading-claims-1.500659503",
+      note: "Summary of banned claims, titles, consent, before/after and medical-director approval.",
+    },
+    {
+      title: "Abu Dhabi DoH and MOHAP (Northern Emirates) advertising codes",
+      url: null,
+      note: "Not yet encoded separately; this pack is applied as the baseline. LEGAL REVIEW before relying on it outside Dubai.",
+    },
+  ],
+  rules: [
+    {
+      id: "dha.absolute_claims",
+      title: "No absolute or exaggerated claims",
+      source: "DHA Social Media Ad Standards 2026 — prohibited expressions",
+      severity: "block",
+      instruction:
+        "Never use absolute or exaggerated words such as 'the best', 'the only', 'the safest', 'magic', 'miracle', 'guaranteed success', '100%', 'no side effects' or 'immediate results' (or their Arabic equivalents). Say that results vary from person to person.",
+      patterns: [
+        ...GUARANTEE,
+        /\bthe\s+(best|only|safest|most\s+advanced)\b/,
+        /\b(magic(al)?|miracle|miraculous)\b/,
+        /\b100\s*%/,
+        /\b(no|zero|without)\s+(any\s+)?side[- ]?effects?\b/,
+        /\b(immediate|instant|overnight)\s+(results?|effects?|recovery|cure|transformation)\b/,
+        ...AR_ABSOLUTE,
+      ],
+      fields: EVERYWHERE,
+    },
+    {
+      id: "dha.unrealistic_expectations",
+      title: "No unrealistic expectations",
+      source: "DHA Social Media Ad Standards 2026 — misleading content",
+      severity: "block",
+      instruction:
+        "Do not promise permanent, painless, risk-free or dramatic results, and do not claim a treatment always works. Describe what the treatment involves and that suitability is decided in consultation.",
+      patterns: [
+        /\b(permanent|complete|total|lifetime)\s+(cure|solution|results?|fix)\b/,
+        /\b(completely|totally|100\s*%)\s+(painless|safe|natural)\b/,
+        /\b(zero|no)\s+downtime\b/,
+        /\blook\s+\d+\s+years\s+younger\b/,
+        /\balways\s+(works|effective|successful)\b/,
+      ],
+      fields: EVERYWHERE,
+    },
+    {
+      id: "dha.fear_pressure",
+      title: "No fear-based or pressuring messages",
+      source: "DHA Social Media Ad Standards 2026 — scare tactics, exploiting limited medical knowledge",
+      severity: "block",
+      instruction:
+        "Never use fear, scare tactics or pressure to push people into treatment. Inform calmly and end with a neutral call to action such as 'speak to a licensed doctor'.",
+      patterns: [
+        /\bbefore\s+it'?s\s+too\s+late\b/,
+        /\byou\s+(could|might|will|may)\s+(die|lose\s+your)\b/,
+        /\b(deadly|fatal|life[- ]threatening)\s+if\s+(ignored|untreated|left)\b/,
+        /\bdon'?t\s+(risk|gamble\s+with)\s+your\b/,
+        /\b(act|hurry)\s+(now|fast)\b/,
+        ...AR_FEAR,
+      ],
+      fields: ALL_TEXT,
+    },
+    {
+      id: "dha.superiority",
+      title: "No superiority claims or attacks on other providers",
+      source: "DHA Social Media Ad Standards 2026 — comparison and negative statements",
+      severity: "block",
+      instruction:
+        "Do not claim to be better than other doctors or facilities, and never make negative or unfounded statements about other doctors, facilities or government entities.",
+      patterns: [
+        ...SUPERIORITY,
+        /\bunlike\s+(other|most)\s+(doctors|clinics|hospitals|centres|centers|surgeons)\b/,
+        /\bother\s+(doctors|clinics|hospitals)\s+(will|won'?t|don'?t|can'?t|overcharge|fail|lie)\b/,
+      ],
+      fields: EVERYWHERE,
+    },
+    {
+      id: "dha.authority_endorsement",
+      title: "No implied DHA endorsement",
+      source: "DHA Social Media Ad Standards 2026 — use of DHA name and logo",
+      severity: "block",
+      instruction:
+        "Do not say or show that DHA approves, endorses or recommends the doctor, facility or treatment, and do not use the DHA logo. Stating the DHA licence number is fine.",
+      patterns: [/\b(dha|dubai\s+health\s+authority)\s*[- ]?\s*(approved|endorsed|certified|recommended|accredited)\b/, /\b(approved|endorsed|recommended)\s+by\s+(the\s+)?(dha|dubai\s+health\s+authority)\b/],
+      fields: EVERYWHERE,
+    },
+    {
+      id: "dha.patient_consent",
+      title: "Patient testimonials and images need written consent",
+      source: "DHA Social Media Ad Standards 2026 — consent (parental consent under 18)",
+      severity: "review",
+      instruction:
+        "Only include a patient's image, video, words or story if written consent is on file (parental consent for under-18s). Never film or stream patients during surgery or under general anaesthesia.",
+      patterns: [
+        ...TESTIMONIAL,
+        /\b(real|actual)\s+(patient|case)\b/,
+        /\bpatient'?s?\s+(face|photo|photograph|picture|name|story|video)\b/,
+        ...AR_TESTIMONIAL,
+      ],
+      fields: EVERYWHERE,
+    },
+    {
+      id: "dha.before_after",
+      title: "Before/after photos must follow DHA conditions",
+      source: "DHA Social Media Ad Standards 2026 — before-and-after images",
+      severity: "review",
+      instruction:
+        "Before/after images must show the same person, taken with the same lens and left unedited, with a 'results vary' disclaimer and written consent. Never generate or retouch before/after images.",
+      patterns: [/\bbefore\s*(and|&|\/|-|vs\.?)\s*after\b/, /\btransformation\s+(photos?|pictures?|results?)\b/, ...AR_BEFORE_AFTER],
+      fields: EVERYWHERE,
+    },
+    {
+      id: "dha.titles",
+      title: "Titles must match the DHA licence",
+      source: "DHA Social Media Ad Standards 2026 — professional titles",
+      severity: "review",
+      instruction:
+        "Use only the titles on the DHA licence listed in the verified facts. 'Dr' is only for physicians, dentists and holders of a recognised, attested PhD. Never invent 'consultant', 'specialist' or 'expert' titles.",
+      patterns: [/\b(consultant|speciali[sz]t|expert|super[- ]?speciali[sz]t)\b/],
+      fields: ALL_TEXT,
+      waivedBy: "qualifications",
+    },
+    {
+      id: "dha.unverified_numbers",
+      title: "Statistics and experience claims must be in verified facts",
+      source: "DHA Social Media Ad Standards 2026 — misleading content",
+      severity: "review",
+      instruction:
+        "Do not state success rates, patient or procedure counts or years of experience unless they appear word-for-word in the verified facts.",
+      patterns: NUMERIC_CLAIM,
+      fields: ALL_TEXT,
+    },
+    {
+      id: "dha.promotions",
+      title: "Discounts and offers need checking",
+      source: "DHA Social Media Ad Standards 2026; UAE consumer protection rules",
+      severity: "review",
+      instruction:
+        "Avoid discounts, free offers and limited-time deals in medical ads. If the facility runs a promotion, confirm it is permitted before publishing.",
+      patterns: [...INDUCEMENT, /\b(aed|dhs?|dirhams?)\s*\d/],
+      fields: ALL_TEXT,
+    },
+    {
+      id: "dha.culture",
+      title: "Respect UAE culture and Islamic values",
+      source: "DHA Social Media Ad Standards 2026 — culture, Islamic values, intimacy",
+      severity: "review",
+      instruction:
+        "Keep content modest and respectful of UAE culture and Islamic values: modest clothing, no intimacy, no alcohol, no nightlife, no mocking of religion or local customs.",
+      patterns: [/\b(alcohol(ic)?\s+drinks?|wine|beer|cocktails?|nightclub|bikini|lingerie|kiss(ing)?|pork)\b/],
+      fields: EVERYWHERE,
+    },
+  ],
+  visualNegatives: [
+    "no real or identifiable patients",
+    "no generated or retouched before/after comparisons",
+    "no surgery, operating-theatre or anaesthesia footage of patients",
+    "no testimonials, review cards or star ratings",
+    "no 'No.1', 'best' or award signage",
+    "no DHA logo or government emblems",
+    "modest clothing; no intimacy, alcohol or nightlife",
+    "no readable text, logos, degrees or signage generated in the image",
+    "no graphic surgical gore",
+  ],
+};
+
 // Published rule versions remain immutable and loadable for in-flight jobs.
 function freezePack(pack: ComplianceRulePack): ComplianceRulePack {
   for (const rule of pack.rules) {
@@ -549,21 +772,43 @@ export const ICAI_RULE_PACK_HISTORY: readonly ComplianceRulePack[] = (() => {
 
 export const NMC_RULE_PACK = NMC_RULE_PACK_HISTORY[NMC_RULE_PACK_HISTORY.length - 1]!;
 export const ICAI_RULE_PACK = ICAI_RULE_PACK_HISTORY[ICAI_RULE_PACK_HISTORY.length - 1]!;
-const HISTORY: readonly ComplianceRulePack[] = [...NMC_RULE_PACK_HISTORY, ...ICAI_RULE_PACK_HISTORY];
+export const UAE_MEDICAL_RULE_PACK_HISTORY: readonly ComplianceRulePack[] = Object.freeze([
+  freezePack(UAE_MEDICAL_PACK_2026_11_1),
+]);
+export const UAE_MEDICAL_RULE_PACK = UAE_MEDICAL_RULE_PACK_HISTORY[UAE_MEDICAL_RULE_PACK_HISTORY.length - 1]!;
+const HISTORY: readonly ComplianceRulePack[] = [
+  ...NMC_RULE_PACK_HISTORY,
+  ...ICAI_RULE_PACK_HISTORY,
+  ...UAE_MEDICAL_RULE_PACK_HISTORY,
+];
 
 export function rulePackVersion(id: string, version: string): ComplianceRulePack | null {
   return HISTORY.find((pack) => pack.id === id && pack.version === version) ?? null;
 }
 
+/** India packs, by profession. Kept for callers that predate regions. */
 export const RULE_PACKS: Record<ComplianceProfession, ComplianceRulePack> = {
   medical: NMC_RULE_PACK,
   chartered_accountant: ICAI_RULE_PACK,
 };
 
-export function rulePackFor(profession: ComplianceProfession): ComplianceRulePack {
-  return RULE_PACKS[profession];
+/**
+ * Current pack per region and profession. ICAI binds its members wherever
+ * they practise, so a chartered accountant in the UAE still gets the ICAI
+ * pack; there is no UAE accountancy pack yet.
+ */
+const REGIONAL_PACKS: Record<ComplianceRegion, Record<ComplianceProfession, ComplianceRulePack>> = {
+  IN: RULE_PACKS,
+  AE: { medical: UAE_MEDICAL_RULE_PACK, chartered_accountant: ICAI_RULE_PACK },
+};
+
+/** Every current pack, deduplicated (for the rule-pack catalogue). */
+export const ALL_RULE_PACKS: readonly ComplianceRulePack[] = [NMC_RULE_PACK, ICAI_RULE_PACK, UAE_MEDICAL_RULE_PACK];
+
+export function rulePackFor(profession: ComplianceProfession, region: ComplianceRegion = "IN"): ComplianceRulePack {
+  return (REGIONAL_PACKS[region] ?? REGIONAL_PACKS.IN)[profession];
 }
 
 export function rulePackById(id: string): ComplianceRulePack | null {
-  return Object.values(RULE_PACKS).find((pack) => pack.id === id) ?? null;
+  return ALL_RULE_PACKS.find((pack) => pack.id === id) ?? null;
 }

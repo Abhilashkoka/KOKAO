@@ -4,6 +4,7 @@ import { loadActivePayload } from "../brandKit/service";
 import { resolveSelection } from "../brandKit/selection";
 import { emptyFacts, freezeCompliance, resolveCompliance, thawCompliance } from "./profile";
 import { rulePackFor } from "./rulePacks";
+import { regionOf, resolveJurisdiction } from "./jurisdiction";
 import { checkCompliance, storyboardComplianceTexts, type ComplianceReport, type ComplianceText } from "./check";
 import { contentFingerprint } from "./gates";
 import { complianceTextConstraints } from "./prompt";
@@ -15,20 +16,31 @@ import { logger } from "../logger";
 export * from "./check";
 export * from "./errors";
 export * from "./gates";
+export * from "./jurisdiction";
 export * from "./profile";
 export * from "./prompt";
 export * from "./rulePacks";
 export * from "./semantic";
 
-async function tenantIndustry(tenantId: number): Promise<string | null> {
-  const row = (
-    await db
-      .select({ industry: tenantsTable.industry })
+/**
+ * The tenant's industry and market, plus whether UAE rules are switched on.
+ * Shared by every compliance entry point so the jurisdiction is decided the
+ * same way for jobs, the Brand Kit tester and Guided Story.
+ */
+export async function tenantComplianceContext(
+  tenantId: number,
+): Promise<{ industry: string | null; country: string | null; uaeEnabled: boolean }> {
+  const [row, uaeEnabled] = await Promise.all([
+    db
+      .select({ industry: tenantsTable.industry, country: tenantsTable.country })
       .from(tenantsTable)
       .where(eq(tenantsTable.id, tenantId))
       .limit(1)
-  )[0];
-  return row?.industry ?? null;
+      .then((rows) => rows[0]),
+    // Fail closed to India rules: never apply a pack the switch has disabled.
+    isFeatureEnabled("uaeMarket").catch(() => false),
+  ]);
+  return { industry: row?.industry ?? null, country: row?.country ?? null, uaeEnabled };
 }
 
 /**
@@ -54,8 +66,11 @@ export async function resolveJobCompliance(
         kitId = loaded ? defaultId : null;
       }
     }
-    const industry = await tenantIndustry(tenantId);
-    const effective = resolveCompliance(loaded?.payload ?? null, industry);
+    const context = await tenantComplianceContext(tenantId);
+    const effective = resolveCompliance(loaded?.payload ?? null, context.industry, {
+      country: context.country,
+      uaeEnabled: context.uaeEnabled,
+    });
     if (!effective) return null;
     const semanticReviewRequired = await isFeatureEnabled("complianceAiReview").catch(() => true);
     return freezeCompliance(effective, kitId, { semanticReviewRequired });
@@ -143,7 +158,11 @@ export async function resolveGuidedStoryCompliance(
     category?: "general" | "medical" | "chartered_accountant";
     requirements?: { bannedWords: string[] } | null;
   },
-  deps: { resolveBase?: typeof resolveJobCompliance; semanticReview?: () => Promise<boolean> } = {},
+  deps: {
+    resolveBase?: typeof resolveJobCompliance;
+    semanticReview?: () => Promise<boolean>;
+    context?: typeof tenantComplianceContext;
+  } = {},
 ): Promise<FrozenJobCompliance | null> {
   const base = await (deps.resolveBase ?? resolveJobCompliance)(tenantId, setup.brandKitId ?? null);
   const banned = setup.category && setup.category !== "general"
@@ -157,10 +176,13 @@ export async function resolveGuidedStoryCompliance(
   if (!setup.category || setup.category === "general") return null;
   const semanticReviewRequired = await (deps.semanticReview ?? (() => isFeatureEnabled("complianceAiReview")))()
     .catch(() => true);
+  const context = await (deps.context ?? tenantComplianceContext)(tenantId);
+  const jurisdiction = resolveJurisdiction(null, context.country, context.uaeEnabled);
   return freezeCompliance(
     {
       profession: setup.category,
-      pack: rulePackFor(setup.category),
+      jurisdiction,
+      pack: rulePackFor(setup.category, regionOf(jurisdiction)),
       source: "manual",
       confirmed: false,
       facts: emptyFacts(),

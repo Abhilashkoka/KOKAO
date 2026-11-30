@@ -223,6 +223,7 @@ import type {
   DeletePromptVersion200,
   DesignSkillSettings,
   DetectComplianceProfessionInput,
+  DetectWorkspaceCountryInput,
   DismissPromptKitDrift200,
   EditImageRequest,
   EmailSettingsInput,
@@ -1379,6 +1380,76 @@ export const useUpdateSettings = <TError = ErrorType<ErrorEnvelope>,
         TContext
       > => {
       return useMutation(getUpdateSettingsMutationOptions(options));
+    }
+
+export const getDetectWorkspaceCountryUrl = () => {
+
+
+
+
+  return `/api/me/country/detect`
+}
+
+/**
+ * @summary Fill in the workspace country from the browser time zone when none is stored yet
+ */
+export const detectWorkspaceCountry = async (detectWorkspaceCountryInput: DetectWorkspaceCountryInput, options?: RequestInit): Promise<Tenant> => {
+
+  return customFetch<Tenant>(getDetectWorkspaceCountryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(detectWorkspaceCountryInput)
+  }
+);}
+
+
+
+
+export const getDetectWorkspaceCountryMutationOptions = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detectWorkspaceCountry>>, TError,{data: BodyType<DetectWorkspaceCountryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof detectWorkspaceCountry>>, TError,{data: BodyType<DetectWorkspaceCountryInput>}, TContext> => {
+
+const mutationKey = ['detectWorkspaceCountry'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof detectWorkspaceCountry>>, {data: BodyType<DetectWorkspaceCountryInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  detectWorkspaceCountry(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DetectWorkspaceCountryMutationResult = NonNullable<Awaited<ReturnType<typeof detectWorkspaceCountry>>>
+    export type DetectWorkspaceCountryMutationBody = BodyType<DetectWorkspaceCountryInput>
+    export type DetectWorkspaceCountryMutationError = ErrorType<ErrorEnvelope>
+
+    /**
+ * @summary Fill in the workspace country from the browser time zone when none is stored yet
+ */
+export const useDetectWorkspaceCountry = <TError = ErrorType<ErrorEnvelope>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof detectWorkspaceCountry>>, TError,{data: BodyType<DetectWorkspaceCountryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof detectWorkspaceCountry>>,
+        TError,
+        {data: BodyType<DetectWorkspaceCountryInput>},
+        TContext
+      > => {
+      return useMutation(getDetectWorkspaceCountryMutationOptions(options));
     }
 
 export const getListPlansUrl = () => {

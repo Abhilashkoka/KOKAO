@@ -13,6 +13,7 @@ import { isSuperadminEmail } from "../lib/superadmins";
 import { notifyTeamMemberJoined } from "../lib/notifications";
 import { maybeGrantSignupCredits } from "../lib/signupCredits";
 import { getNewTenantPlanDefaults } from "../lib/plans";
+import { countryFromRequest } from "../lib/market";
 
 /**
  * Resolves the Clerk-authenticated user to a KOKAO tenant, auto-provisioning
@@ -256,6 +257,10 @@ export async function requireTenant(
         // that INSERT. A follow-up sync would expose quota on the first request
         // and could race with the request that actually won provisioning.
         const planDefaults = await getNewTenantPlanDefaults();
+        // Market from the edge geo-IP header when the app sits behind one;
+        // otherwise left null and filled from the browser time zone or by
+        // the owner in Settings (see lib/market.ts).
+        const signupCountry = countryFromRequest(req);
         const inserted = (
           await db
             .insert(tenantsTable)
@@ -265,6 +270,8 @@ export async function requireTenant(
               name: "My Workspace",
               plan: planDefaults.plan,
               billingMode: planDefaults.billingMode,
+              country: signupCountry,
+              countrySource: signupCountry ? "geo" : null,
             })
             .onConflictDoNothing()
             .returning()

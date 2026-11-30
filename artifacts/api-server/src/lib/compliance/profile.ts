@@ -2,11 +2,13 @@ import type {
   BrandCompliance,
   BrandComplianceFacts,
   BrandKitPayload,
+  ComplianceJurisdiction,
   ComplianceProfession,
   FrozenJobCompliance,
 } from "@workspace/db";
-import { rulePackFor, rulePackVersion, type ComplianceRulePack } from "./rulePacks";
+import { rulePackFor, rulePackVersion, type ComplianceRegion, type ComplianceRulePack } from "./rulePacks";
 import { ComplianceConfigError } from "./errors";
+import { isJurisdiction, regionOf, resolveJurisdiction } from "./jurisdiction";
 
 /**
  * Business/Industry → regulated profession.
@@ -31,9 +33,28 @@ const CA_PATTERNS: RegExp[] = [
 ];
 
 export function detectProfession(...texts: Array<string | null | undefined>): ComplianceProfession | null {
+  return detectProfessionIn("IN", ...texts);
+}
+
+/**
+ * UAE: DHA licenses dentists and aesthetic practitioners under the same
+ * social-media standard as physicians, so they count as medical there.
+ */
+const UAE_EXTRA_MEDICAL = /\b(dentist\w*|dental|orthodont\w*|aesthetic\s+(clinic|centre|center|medicine|doctor)|med\s*spa|medspa|derma\s+clinic|dha[- ]licensed|doh[- ]licensed|mohap)\b/i;
+const UAE_MEDICAL_EXCLUDE = /\b(ayurved\w*|homeopath\w*|homoeopath\w*|unani|siddha|veterinar\w*|vet\b|pharmacy|pharma\b|medical\s+(devices?|equipment|supplies|store|shop|billing|coding|transcription|tourism))\b/i;
+
+export function detectProfessionIn(
+  region: ComplianceRegion,
+  ...texts: Array<string | null | undefined>
+): ComplianceProfession | null {
   const joined = texts.filter((t): t is string => typeof t === "string" && t.trim() !== "").join(" \n ");
   if (!joined) return null;
   if (CA_PATTERNS.some((p) => p.test(joined))) return "chartered_accountant";
+  if (region === "AE") {
+    if (UAE_EXTRA_MEDICAL.test(joined)) return "medical";
+    if (UAE_MEDICAL_EXCLUDE.test(joined) && !/\b(doctor|physician|surgeon|mbbs)\b/i.test(joined)) return null;
+    return MEDICAL_PATTERNS.some((p) => p.test(joined)) ? "medical" : null;
+  }
   if (MEDICAL_EXCLUDE.test(joined) && !/\b(doctor|physician|surgeon|mbbs)\b/i.test(joined)) return null;
   if (MEDICAL_PATTERNS.some((p) => p.test(joined))) return "medical";
   return null;
@@ -53,6 +74,7 @@ export function emptyFacts(): BrandComplianceFacts {
 
 export interface EffectiveCompliance {
   profession: ComplianceProfession;
+  jurisdiction: ComplianceJurisdiction;
   pack: ComplianceRulePack;
   source: "auto" | "manual";
   confirmed: boolean;
@@ -94,6 +116,7 @@ function normaliseFacts(facts: Partial<BrandComplianceFacts> | null | undefined)
 export function resolveCompliance(
   payload: BrandKitPayload | null | undefined,
   fallbackIndustry?: string | null,
+  market: { country?: string | null; uaeEnabled?: boolean } = {},
 ): EffectiveCompliance | null {
   const saved: BrandCompliance | null | undefined = payload?.compliance;
   const restrictedTerms = cleanList(payload?.brand_controls?.restricted_terms);
@@ -101,8 +124,11 @@ export function resolveCompliance(
   let profession: ComplianceProfession | null =
     saved && saved.profession !== "none" ? saved.profession : null;
   let source: "auto" | "manual" = saved?.source ?? "auto";
+  const jurisdiction = resolveJurisdiction(saved, market.country, market.uaeEnabled ?? true);
+  const region = regionOf(jurisdiction);
   if (!profession) {
-    profession = detectProfession(
+    profession = detectProfessionIn(
+      region,
       payload?.identity?.industry,
       payload?.identity?.description,
       fallbackIndustry,
@@ -112,7 +138,8 @@ export function resolveCompliance(
   if (!profession) return null;
   return {
     profession,
-    pack: rulePackFor(profession),
+    jurisdiction,
+    pack: rulePackFor(profession, region),
     source,
     confirmed: Boolean(saved?.confirmed_at) && saved?.profession === profession,
     facts: normaliseFacts(saved?.facts),
@@ -130,6 +157,7 @@ export function freezeCompliance(
   return {
     version: 1,
     profession: effective.profession,
+    jurisdiction: effective.jurisdiction,
     packId: effective.pack.id,
     packVersion: effective.pack.version,
     brandKitId,
@@ -150,6 +178,7 @@ export function thawCompliance(frozen: FrozenJobCompliance | null | undefined): 
   }
   return {
     profession: frozen.profession,
+    jurisdiction: isJurisdiction(frozen.jurisdiction) ? frozen.jurisdiction : pack.region === "AE" ? "AE-DU" : "IN",
     pack,
     source: "manual",
     confirmed: true,

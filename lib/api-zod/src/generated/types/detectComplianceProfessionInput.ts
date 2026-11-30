@@ -5,6 +5,7 @@
  * KOKAO API
  * OpenAPI spec version: 0.1.0
  */
+import type { DetectComplianceProfessionInputJurisdiction } from './detectComplianceProfessionInputJurisdiction';
 
 export interface DetectComplianceProfessionInput {
   /** @maxLength 500 */
@@ -14,4 +15,9 @@ export interface DetectComplianceProfessionInput {
      * @nullable
      */
   description?: string | null;
+  /**
+     * Detect for this jurisdiction; absent = the workspace country.
+     * @nullable
+     */
+  jurisdiction?: DetectComplianceProfessionInputJurisdiction;
 }

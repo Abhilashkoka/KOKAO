@@ -684,6 +684,20 @@ export interface ErrorEnvelope {
   model?: string | null;
 }
 
+/**
+ * How the country was set.
+ * @nullable
+ */
+export type TenantCountrySource = typeof TenantCountrySource[keyof typeof TenantCountrySource] | null;
+
+
+export const TenantCountrySource = {
+  geo: 'geo',
+  timezone: 'timezone',
+  user: 'user',
+  admin: 'admin',
+} as const;
+
 export interface Tenant {
   id: number;
   name: string;
@@ -691,8 +705,29 @@ export interface Tenant {
   aiModel: string;
   /** @nullable */
   industry?: string | null;
+  /**
+     * Market as ISO alpha-2 (IN, AE). null = not known yet, treated as India.
+     * @nullable
+     */
+  country?: string | null;
+  /**
+     * How the country was set.
+     * @nullable
+     */
+  countrySource?: TenantCountrySource;
   createdAt: string;
 }
+
+/**
+ * The market this workspace operates in. Sets the default compliance rules.
+ */
+export type TenantSettingsCountry = typeof TenantSettingsCountry[keyof typeof TenantSettingsCountry];
+
+
+export const TenantSettingsCountry = {
+  IN: 'IN',
+  AE: 'AE',
+} as const;
 
 export interface TenantSettings {
   /** @minLength 1 */
@@ -702,6 +737,13 @@ export interface TenantSettings {
   aiModel?: string;
   /** @nullable */
   industry?: string | null;
+  /** The market this workspace operates in. Sets the default compliance rules. */
+  country?: TenantSettingsCountry;
+}
+
+export interface DetectWorkspaceCountryInput {
+  /** @maxLength 100 */
+  timeZone: string;
 }
 
 export interface Usage {
@@ -4076,6 +4118,20 @@ export interface BrandComplianceFacts {
   verified_claims: string[];
 }
 
+/**
+ * Where the brand practises; null or absent = follow the workspace country.
+ * @nullable
+ */
+export type BrandComplianceJurisdiction = typeof BrandComplianceJurisdiction[keyof typeof BrandComplianceJurisdiction] | null;
+
+
+export const BrandComplianceJurisdiction = {
+  IN: 'IN',
+  'AE-DU': 'AE-DU',
+  'AE-AZ': 'AE-AZ',
+  'AE-NE': 'AE-NE',
+} as const;
+
 export interface BrandCompliance {
   profession: BrandComplianceProfession;
   source: BrandComplianceSource;
@@ -4087,6 +4143,11 @@ export interface BrandCompliance {
      * @items.maxLength 120
      */
   extra_negative_terms: string[];
+  /**
+     * Where the brand practises; null or absent = follow the workspace country.
+     * @nullable
+     */
+  jurisdiction?: BrandComplianceJurisdiction;
 }
 
 /**
@@ -4192,6 +4253,14 @@ export const ComplianceRulePackProfession = {
   chartered_accountant: 'chartered_accountant',
 } as const;
 
+export type ComplianceRulePackRegion = typeof ComplianceRulePackRegion[keyof typeof ComplianceRulePackRegion];
+
+
+export const ComplianceRulePackRegion = {
+  IN: 'IN',
+  AE: 'AE',
+} as const;
+
 export type ComplianceRulePackSourcesItem = {
   title: string;
   /** @nullable */
@@ -4231,6 +4300,7 @@ export interface ComplianceRulePack {
   id: string;
   version: string;
   profession: ComplianceRulePackProfession;
+  region: ComplianceRulePackRegion;
   label: string;
   regulator: string;
   summary: string;
@@ -4256,6 +4326,20 @@ export interface VideoJobCompliance {
   report: ComplianceReport | null;
 }
 
+/**
+ * Detect for this jurisdiction; absent = the workspace country.
+ * @nullable
+ */
+export type DetectComplianceProfessionInputJurisdiction = typeof DetectComplianceProfessionInputJurisdiction[keyof typeof DetectComplianceProfessionInputJurisdiction] | null;
+
+
+export const DetectComplianceProfessionInputJurisdiction = {
+  IN: 'IN',
+  'AE-DU': 'AE-DU',
+  'AE-AZ': 'AE-AZ',
+  'AE-NE': 'AE-NE',
+} as const;
+
 export interface DetectComplianceProfessionInput {
   /** @maxLength 500 */
   industry: string;
@@ -4264,6 +4348,11 @@ export interface DetectComplianceProfessionInput {
      * @nullable
      */
   description?: string | null;
+  /**
+     * Detect for this jurisdiction; absent = the workspace country.
+     * @nullable
+     */
+  jurisdiction?: DetectComplianceProfessionInputJurisdiction;
 }
 
 /**
@@ -13454,6 +13543,7 @@ export interface FeatureFlags {
   editorialVideoGrade: boolean;
   screenDemoVideo: boolean;
   complianceAiReview?: boolean;
+  uaeMarket?: boolean;
 }
 
 /**

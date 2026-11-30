@@ -172,6 +172,8 @@ export const GetMeResponse = zod.object({
   "plan": zod.string(),
   "aiModel": zod.string(),
   "industry": zod.string().nullish(),
+  "country": zod.string().nullish().describe('Market as ISO alpha-2 (IN, AE). null = not known yet, treated as India.'),
+  "countrySource": zod.union([zod.literal('geo'),zod.literal('timezone'),zod.literal('user'),zod.literal('admin'),zod.literal(null)]).nullish().describe('How the country was set.'),
   "createdAt": zod.coerce.date()
 }),
   "usage": zod.object({
@@ -270,7 +272,8 @@ export const ListFeatureFlagsResponse = zod.object({
   "coverStudio": zod.boolean(),
   "editorialVideoGrade": zod.boolean(),
   "screenDemoVideo": zod.boolean(),
-  "complianceAiReview": zod.boolean().optional()
+  "complianceAiReview": zod.boolean().optional(),
+  "uaeMarket": zod.boolean().optional()
 }).describe('Platform-wide feature switches. false = the module is disabled for all tenants.')
 
 
@@ -285,7 +288,8 @@ export const UpdateSettingsBody = zod.object({
   "name": zod.string().min(1).optional(),
   "plan": zod.string().optional(),
   "aiModel": zod.string().min(1).optional(),
-  "industry": zod.string().nullish()
+  "industry": zod.string().nullish(),
+  "country": zod.enum(['IN', 'AE']).optional().describe('The market this workspace operates in. Sets the default compliance rules.')
 })
 
 export const UpdateSettingsResponse = zod.object({
@@ -294,6 +298,31 @@ export const UpdateSettingsResponse = zod.object({
   "plan": zod.string(),
   "aiModel": zod.string(),
   "industry": zod.string().nullish(),
+  "country": zod.string().nullish().describe('Market as ISO alpha-2 (IN, AE). null = not known yet, treated as India.'),
+  "countrySource": zod.union([zod.literal('geo'),zod.literal('timezone'),zod.literal('user'),zod.literal('admin'),zod.literal(null)]).nullish().describe('How the country was set.'),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Fill in the workspace country from the browser time zone when none is stored yet
+ */
+export const detectWorkspaceCountryBodyTimeZoneMax = 100;
+
+
+
+export const DetectWorkspaceCountryBody = zod.object({
+  "timeZone": zod.string().max(detectWorkspaceCountryBodyTimeZoneMax)
+})
+
+export const DetectWorkspaceCountryResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "plan": zod.string(),
+  "aiModel": zod.string(),
+  "industry": zod.string().nullish(),
+  "country": zod.string().nullish().describe('Market as ISO alpha-2 (IN, AE). null = not known yet, treated as India.'),
+  "countrySource": zod.union([zod.literal('geo'),zod.literal('timezone'),zod.literal('user'),zod.literal('admin'),zod.literal(null)]).nullish().describe('How the country was set.'),
   "createdAt": zod.coerce.date()
 })
 
@@ -8813,7 +8842,8 @@ export const ListBrandKitsResponseItem = zod.object({
   "practice_address": zod.string().max(listBrandKitsResponseActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(listBrandKitsResponseActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(listBrandKitsResponseActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(listBrandKitsResponseActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(listBrandKitsResponseActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(listBrandKitsResponseActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(listBrandKitsResponseActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -9032,7 +9062,8 @@ export const CreateBrandKitBody = zod.object({
   "practice_address": zod.string().max(createBrandKitBodyPayloadOneComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(createBrandKitBodyPayloadOneComplianceOneFactsVerifiedClaimsItemMax)).max(createBrandKitBodyPayloadOneComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(createBrandKitBodyPayloadOneComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitBodyPayloadOneComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(createBrandKitBodyPayloadOneComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitBodyPayloadOneComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -9293,7 +9324,8 @@ export const CreateBrandKitResponse = zod.object({
   "practice_address": zod.string().max(createBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(createBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(createBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(createBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(createBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -9464,7 +9496,8 @@ export const CreateBrandKitResponse = zod.object({
   "practice_address": zod.string().max(createBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(createBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(createBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(createBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(createBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -9496,6 +9529,7 @@ export const ListComplianceRulePacksResponseItem = zod.object({
   "id": zod.string(),
   "version": zod.string(),
   "profession": zod.enum(['medical', 'chartered_accountant']),
+  "region": zod.enum(['IN', 'AE']),
   "label": zod.string(),
   "regulator": zod.string(),
   "summary": zod.string(),
@@ -9528,7 +9562,8 @@ export const detectComplianceProfessionBodyDescriptionMax = 4000;
 
 export const DetectComplianceProfessionBody = zod.object({
   "industry": zod.string().max(detectComplianceProfessionBodyIndustryMax),
-  "description": zod.string().max(detectComplianceProfessionBodyDescriptionMax).nullish()
+  "description": zod.string().max(detectComplianceProfessionBodyDescriptionMax).nullish(),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Detect for this jurisdiction; absent = the workspace country.')
 })
 
 export const DetectComplianceProfessionResponse = zod.object({
@@ -9592,7 +9627,8 @@ export const CheckComplianceTextBody = zod.object({
   "practice_address": zod.string().max(checkComplianceTextBodyComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(checkComplianceTextBodyComplianceOneFactsVerifiedClaimsItemMax)).max(checkComplianceTextBodyComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(checkComplianceTextBodyComplianceOneExtraNegativeTermsItemMax)).max(checkComplianceTextBodyComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(checkComplianceTextBodyComplianceOneExtraNegativeTermsItemMax)).max(checkComplianceTextBodyComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional(),
   "deep": zod.boolean().optional().describe('Also run the AI second-pass review (paraphrases, Hindi\/Telugu\/Tamil). Fails with 503 if it cannot run.')
 })
@@ -9885,7 +9921,8 @@ export const ResolveBrandSelectionResponse = zod.object({
   "practice_address": zod.string().max(resolveBrandSelectionResponseBrandKitOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(resolveBrandSelectionResponseBrandKitOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(resolveBrandSelectionResponseBrandKitOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(resolveBrandSelectionResponseBrandKitOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(resolveBrandSelectionResponseBrandKitOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(resolveBrandSelectionResponseBrandKitOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(resolveBrandSelectionResponseBrandKitOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -10065,7 +10102,8 @@ export const ResolveBrandSelectionResponse = zod.object({
   "practice_address": zod.string().max(resolveBrandSelectionResponseCandidatesItemActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(resolveBrandSelectionResponseCandidatesItemActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(resolveBrandSelectionResponseCandidatesItemActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(resolveBrandSelectionResponseCandidatesItemActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(resolveBrandSelectionResponseCandidatesItemActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(resolveBrandSelectionResponseCandidatesItemActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(resolveBrandSelectionResponseCandidatesItemActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -10286,7 +10324,8 @@ export const DraftBrandKitResponse = zod.object({
   "practice_address": zod.string().max(draftBrandKitResponsePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(draftBrandKitResponsePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(draftBrandKitResponsePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(draftBrandKitResponsePayloadComplianceOneExtraNegativeTermsItemMax)).max(draftBrandKitResponsePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(draftBrandKitResponsePayloadComplianceOneExtraNegativeTermsItemMax)).max(draftBrandKitResponsePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -10556,7 +10595,8 @@ export const GetBrandKitResponse = zod.object({
   "practice_address": zod.string().max(getBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(getBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(getBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(getBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(getBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(getBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(getBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -10727,7 +10767,8 @@ export const GetBrandKitResponse = zod.object({
   "practice_address": zod.string().max(getBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(getBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(getBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(getBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(getBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(getBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(getBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -11016,7 +11057,8 @@ export const UpdateBrandKitResponse = zod.object({
   "practice_address": zod.string().max(updateBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(updateBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(updateBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(updateBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(updateBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(updateBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(updateBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -11187,7 +11229,8 @@ export const UpdateBrandKitResponse = zod.object({
   "practice_address": zod.string().max(updateBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(updateBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(updateBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(updateBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(updateBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(updateBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(updateBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -11427,7 +11470,8 @@ export const ListBrandKitVersionsResponseItem = zod.object({
   "practice_address": zod.string().max(listBrandKitVersionsResponsePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(listBrandKitVersionsResponsePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(listBrandKitVersionsResponsePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(listBrandKitVersionsResponsePayloadComplianceOneExtraNegativeTermsItemMax)).max(listBrandKitVersionsResponsePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(listBrandKitVersionsResponsePayloadComplianceOneExtraNegativeTermsItemMax)).max(listBrandKitVersionsResponsePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -11642,7 +11686,8 @@ export const CreateBrandKitVersionBody = zod.object({
   "practice_address": zod.string().max(createBrandKitVersionBodyPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(createBrandKitVersionBodyPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(createBrandKitVersionBodyPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(createBrandKitVersionBodyPayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitVersionBodyPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(createBrandKitVersionBodyPayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitVersionBodyPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -11907,7 +11952,8 @@ export const CreateBrandKitVersionResponse = zod.object({
   "practice_address": zod.string().max(createBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(createBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(createBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(createBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(createBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -12078,7 +12124,8 @@ export const CreateBrandKitVersionResponse = zod.object({
   "practice_address": zod.string().max(createBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(createBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(createBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(createBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(createBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(createBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -12362,7 +12409,8 @@ export const ActivateBrandKitVersionResponse = zod.object({
   "practice_address": zod.string().max(activateBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(activateBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(activateBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(activateBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(activateBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(activateBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(activateBrandKitVersionResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -12533,7 +12581,8 @@ export const ActivateBrandKitVersionResponse = zod.object({
   "practice_address": zod.string().max(activateBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(activateBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(activateBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(activateBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(activateBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(activateBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(activateBrandKitVersionResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -12813,7 +12862,8 @@ export const SetDefaultBrandKitResponse = zod.object({
   "practice_address": zod.string().max(setDefaultBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(setDefaultBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(setDefaultBrandKitResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(setDefaultBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(setDefaultBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(setDefaultBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(setDefaultBrandKitResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -12984,7 +13034,8 @@ export const SetDefaultBrandKitResponse = zod.object({
   "practice_address": zod.string().max(setDefaultBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(setDefaultBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(setDefaultBrandKitResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(setDefaultBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(setDefaultBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(setDefaultBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(setDefaultBrandKitResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -13636,7 +13687,8 @@ export const CloneBrandVoiceResponse = zod.object({
   "practice_address": zod.string().max(cloneBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(cloneBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(cloneBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(cloneBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(cloneBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(cloneBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(cloneBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -13807,7 +13859,8 @@ export const CloneBrandVoiceResponse = zod.object({
   "practice_address": zod.string().max(cloneBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(cloneBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(cloneBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(cloneBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(cloneBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(cloneBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(cloneBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -14095,7 +14148,8 @@ export const SelectBrandVoiceResponse = zod.object({
   "practice_address": zod.string().max(selectBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(selectBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(selectBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(selectBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(selectBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(selectBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(selectBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -14266,7 +14320,8 @@ export const SelectBrandVoiceResponse = zod.object({
   "practice_address": zod.string().max(selectBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(selectBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(selectBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(selectBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(selectBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(selectBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(selectBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -14548,7 +14603,8 @@ export const DeleteBrandVoiceEntryResponse = zod.object({
   "practice_address": zod.string().max(deleteBrandVoiceEntryResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(deleteBrandVoiceEntryResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(deleteBrandVoiceEntryResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(deleteBrandVoiceEntryResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(deleteBrandVoiceEntryResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(deleteBrandVoiceEntryResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(deleteBrandVoiceEntryResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -14719,7 +14775,8 @@ export const DeleteBrandVoiceEntryResponse = zod.object({
   "practice_address": zod.string().max(deleteBrandVoiceEntryResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(deleteBrandVoiceEntryResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(deleteBrandVoiceEntryResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(deleteBrandVoiceEntryResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(deleteBrandVoiceEntryResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(deleteBrandVoiceEntryResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(deleteBrandVoiceEntryResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -15055,7 +15112,8 @@ export const RemoveBrandVoiceResponse = zod.object({
   "practice_address": zod.string().max(removeBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(removeBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsItemMax)).max(removeBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(removeBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(removeBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(removeBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsItemMax)).max(removeBrandVoiceResponseOneActiveVersionOnePayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),
@@ -15226,7 +15284,8 @@ export const RemoveBrandVoiceResponse = zod.object({
   "practice_address": zod.string().max(removeBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsPracticeAddressMax),
   "verified_claims": zod.array(zod.string().max(removeBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsItemMax)).max(removeBrandVoiceResponseTwoVersionsItemPayloadComplianceOneFactsVerifiedClaimsMax)
 }),
-  "extra_negative_terms": zod.array(zod.string().max(removeBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(removeBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax)
+  "extra_negative_terms": zod.array(zod.string().max(removeBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsItemMax)).max(removeBrandVoiceResponseTwoVersionsItemPayloadComplianceOneExtraNegativeTermsMax),
+  "jurisdiction": zod.union([zod.literal('IN'),zod.literal('AE-DU'),zod.literal('AE-AZ'),zod.literal('AE-NE'),zod.literal(null)]).nullish().describe('Where the brand practises; null or absent = follow the workspace country.')
 }),zod.null()]).optional().describe('Profession profile; absent or null means auto-detect.'),
   "video_outro": zod.object({
   "enabled": zod.boolean(),

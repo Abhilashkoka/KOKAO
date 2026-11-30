@@ -130,6 +130,12 @@ export interface BrandVideoOutro {
 }
 
 export type ComplianceProfession = "medical" | "chartered_accountant";
+/**
+ * Where the brand practises, which decides the regulator's rule pack.
+ * IN = India (NMC / ICAI); AE-DU = Dubai (DHA); AE-AZ = Abu Dhabi (DoH);
+ * AE-NE = Northern Emirates (MOHAP).
+ */
+export type ComplianceJurisdiction = "IN" | "AE-DU" | "AE-AZ" | "AE-NE";
 export interface BrandComplianceFacts {
   practitioner_name: string;
   registration_number: string;
@@ -145,6 +151,8 @@ export interface BrandCompliance {
   confirmed_at: string | null;
   facts: BrandComplianceFacts;
   extra_negative_terms: string[];
+  /** null / absent = follow the workspace country. */
+  jurisdiction?: ComplianceJurisdiction | null;
 }
 export interface BrandKitPayload {
   compliance?: BrandCompliance | null;

@@ -31,6 +31,14 @@ export const tenantsTable = pgTable("tenants", {
   }),
   aiModel: text("ai_model").notNull().default("gpt-5.4"),
   industry: text("industry"),
+  // Market the workspace operates in, as an ISO-3166 alpha-2 code ("IN",
+  // "AE"). Decides which regulator's compliance rules apply by default and,
+  // later, the billing currency and tax. null = not known yet → treated as
+  // India, which is what every workspace was before UAE support.
+  country: text("country"),
+  // How `country` was set: "geo" (edge geo-IP header at signup),
+  // "timezone" (browser time zone), "user" (owner chose it) or "admin".
+  countrySource: text("country_source"),
   brandOnboardingComplete: boolean("brand_onboarding_complete")
     .notNull()
     .default(false),

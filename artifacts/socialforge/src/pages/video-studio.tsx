@@ -221,6 +221,7 @@ import { StoryboardRejectionControl } from "@/components/storyboard-rejection";
 import { VoiceNoteButton } from "@/components/voice-note-button";
 import { VIDEO_TOPIC_TEMPLATES } from "@/lib/viral-templates";
 import { apiErrorMessage } from "@/lib/apiErrorMessage";
+import { regulatorShort } from "@/lib/market";
 import { VIDEO_ASPECTS, type VideoAspect } from "@/lib/videoAspects";
 import {
   useWalletBilling,
@@ -4370,7 +4371,7 @@ export function VideoStudioPage() {
 
                     {scriptCompliance && (
                       <div className="rounded-xl border p-3 space-y-2" data-testid="spokesperson-compliance">
-                        <p className="text-sm font-medium">{scriptCompliance.profession === "medical" ? "NMC" : "ICAI"} compliance check</p>
+                        <p className="text-sm font-medium">{regulatorShort(scriptCompliance)} compliance check</p>
                         <ComplianceFindingsList report={scriptCompliance} emptyLabel="No compliance issues found in this draft." />
                         <p className="text-xs text-muted-foreground">Your recording or the generated voice is checked again before the video is made.</p>
                       </div>
@@ -7973,7 +7974,7 @@ export function VideoStudioPage() {
                     </p>
                     {activeJob.compliance?.report && activeJob.compliance.report.findings.length > 0 && (
                       <div className="rounded-xl border p-3 space-y-2" data-testid="retry-compliance">
-                        <p className="text-sm font-medium">{activeJob.compliance.profession === "medical" ? "NMC" : "ICAI"} compliance check</p>
+                        <p className="text-sm font-medium">{regulatorShort(activeJob.compliance)} compliance check</p>
                         <ComplianceFindingsList report={activeJob.compliance.report} emptyLabel="No compliance issues found." />
                         {activeJob.compliance.report.review > 0 && !activeJob.compliance.report.reviewAcknowledged && (
                           <label className="flex items-start gap-2 text-sm">
@@ -10740,7 +10741,7 @@ function StoryboardReview({
           data-testid="storyboard-compliance"
         >
           <p className="text-sm font-medium">
-            {compliance.profession === "medical" ? "NMC" : "ICAI"} compliance check
+            {regulatorShort(compliance)} compliance check
             <span className="text-muted-foreground font-normal">
               {" "}· {complianceReport.blocking} to fix, {complianceReport.review} to review
             </span>

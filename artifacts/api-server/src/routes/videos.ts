@@ -287,7 +287,7 @@ import { loadVideoBranding } from "../lib/videoGen/branding";
 import {
   checkCompliance, checkTextsWithAiReview, complianceGateError, complianceScriptHint, describeFindings,
   ensureStoryboardAiReview, guidedScriptComplianceTexts, mergeGuidance, resolveGuidedStoryCompliance, resolveJobCompliance,
-  newBlockingFindings, storyboardComplianceReport, thawCompliance,
+  newBlockingFindings, regulatorShortName, storyboardComplianceReport, thawCompliance,
   ComplianceConfigError, ComplianceUnavailableError,
   type ComplianceReport, type ComplianceText,
 } from "../lib/compliance";
@@ -5963,7 +5963,7 @@ router.post(
       const blocking = report?.findings.filter((f) => f.severity === "block") ?? [];
       if (blocking.length > 0) {
         res.status(400).json({
-          error: `This script breaks ${report!.profession === "medical" ? "NMC" : "ICAI"} advertising rules and cannot be approved until these are edited out — ${describeFindings(blocking)}.`,
+          error: `This script breaks ${regulatorShortName(report)} advertising rules and cannot be approved until these are edited out — ${describeFindings(blocking)}.`,
           code: "compliance_blocked",
           compliance: report,
         });
@@ -13066,7 +13066,7 @@ async function generateVideoHandler(
       const directBlocking = direct?.findings.filter((f) => f.severity === "block") ?? [];
       if (directBlocking.length > 0) {
         res.status(400).json({
-          error: `This request breaks ${options.compliance.profession === "medical" ? "NMC" : "ICAI"} advertising rules — ${describeFindings(directBlocking)}. Edit it and try again.`,
+          error: `This request breaks ${regulatorShortName(options.compliance)} advertising rules — ${describeFindings(directBlocking)}. Edit it and try again.`,
           code: "compliance_blocked",
           compliance: direct,
         });
@@ -14577,7 +14577,7 @@ router.post("/ai/video-jobs/:jobId/smart-edit/edits", async (req: Request, res: 
     const blocking = report?.findings.filter((finding) => finding.severity === "block") ?? [];
     if (blocking.length) {
       res.status(400).json({
-        error: `This edit breaks ${compliance.profession === "medical" ? "NMC" : "ICAI"} advertising rules: ${describeFindings(blocking)}.`,
+        error: `This edit breaks ${regulatorShortName(compliance)} advertising rules: ${describeFindings(blocking)}.`,
         code: "compliance_blocked",
       });
       return;
@@ -18234,7 +18234,7 @@ router.patch(
       );
       if (introduced.length > 0) {
         res.status(400).json({
-          error: `This edit adds wording that breaks ${loaded.job.options?.compliance?.profession === "medical" ? "NMC" : "ICAI"} advertising rules — ${describeFindings(introduced)}.`,
+          error: `This edit adds wording that breaks ${regulatorShortName(loaded.job.options?.compliance)} advertising rules — ${describeFindings(introduced)}.`,
           code: "compliance_blocked",
           compliance: storyboardComplianceReport(updated, loaded.job.options?.compliance),
         });
